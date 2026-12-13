@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="te">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Salaar 70MM · Pick your seat, sit in it first</title>
+  <meta name="description" content="A 3D Telugu single-screen theatre. Pick a section, pick your seats, and see the real view from them before you book." />
+  <meta name="theme-color" content="#0b0810" />
+  <meta property="og:title" content="Salaar 70MM · Sit in your seat before you book it" />
+  <meta property="og:description" content="A 3D Telugu single-screen theatre: pick a seat, fly into it, see the real view. Fan-made demo." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://rakeshkokkula.github.io/3d-cinema-booking/" />
+</head>
+<body>
+  <canvas id="scene"></canvas>
+  <div id="loader"><span>Projector warm avthondi…</span></div>
+
+  <aside id="panel">
+    <div class="brand">
+      <span class="logo">Salaar</span><b>70MM</b>
+      <small>Jagtial · Dolby Atmos · 4K Laser</small>
+    </div>
+
+    <div class="movie">
+      <div class="poster"><span>ప్రళయం</span></div>
+      <div>
+        <h2>Pralayam</h2>
+        <p>U/A · Telugu · 2h 41m · Action</p>
+      </div>
+    </div>
+
+    <h3>Date</h3>
+    <div id="dates" class="chips"></div>
+
+    <h3>Show</h3>
+    <div id="shows" class="chips shows"></div>
+
+    <h3>Section</h3>
+    <div id="sections"></div>
+
+    <div class="legend">
+      <span><i class="free"></i>Free</span>
+      <span><i class="taken"></i>Booked</span>
+      <span><i class="mine"></i>Mee seat</span>
+    </div>
+    <p class="fan">Fan-made demo theatre. Not affiliated with Hombale Films or the film Salaar.</p>
+  </aside>
+
+  <div id="hint">Section click cheyyandi · drag chesi hall chudandi</div>
+  <div id="tip" hidden></div>
+
+  <aside id="cart" hidden>
+    <h3>Mee seats</h3>
+    <div id="seatChips"></div>
+    <dl>
+      <dt id="lineTickets">Tickets</dt><dd id="sumTickets">₹0</dd>
+      <dt>Booking fee</dt><dd id="sumFee">₹0</dd>
+      <dt class="total">Total</dt><dd class="total" id="sumTotal">₹0</dd>
+    </dl>
+    <button id="viewBtn" class="ghost">Ee seat nunchi chudandi</button>
+    <button id="bookBtn" class="primary">Book</button>
+  </aside>
+
+  <div id="seatbar" hidden>
+    <button id="backBtn">← Seats ki back</button>
+    <div class="where"><small>View from your seat</small><b id="whereLabel"></b></div>
+    <div class="where verdict"><small id="stars"></small><b id="verdict"></b></div>
+  </div>
+
+  <div id="upgrade" hidden>
+    <small>Box ki upgrade chesthara?</small>
+    <b>Recliner sofa · blanket · popcorn served</b>
+    <span id="upPrice"></span>
+    <button id="upBtn" class="primary">Upgrade &amp; fly in</button>
+  </div>
+
+  <div id="ticket" hidden>
+    <div class="card">
+      <div class="stub">
+        <small>Salaar 70MM · Jagtial</small>
+        <h2>Pralayam <span>ప్రళయం</span></h2>
+        <div class="grid">
+          <div><small>Date</small><b id="tDate"></b></div>
+          <div><small>Show</small><b id="tShow"></b></div>
+          <div><small>Section</small><b id="tSec"></b></div>
+          <div><small>Paid</small><b id="tTotal"></b></div>
+        </div>
+        <div class="seats"><small>Seats</small><b id="tSeats"></b></div>
+        <div class="barcode"></div>
+      </div>
+      <p class="ok">Tickets confirm ayyayi!</p>
+      <p class="sub">Interval lo samosa marchipokandi. Whistles allowed.</p>
+      <button id="doneBtn" class="primary">Done</button>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+  <canvas id="confetti" hidden></canvas>
+
+  <div id="nowPlaying" hidden></div>
+
+  <div id="corner">
+    <button id="ytBtn" class="yt"></button>
+    <button id="overviewBtn">Full hall</button>
+    <button id="soundBtn" title="Mute (M)">Mute</button>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
