@@ -19,6 +19,9 @@ export function createTrailer() {
   const dust = Array.from({ length: 120 }, () => ({ x: Math.random() * W, y: H * 0.55 + Math.random() * H * 0.45, s: Math.random() * 2.4 + 0.6, v: Math.random() * 0.8 + 0.2 }))
   const out = { color: new THREE.Color(), level: 0 }
   let lastDraw = -1
+  let cardUntil = -1, cardFrom = -1, now = 0
+  // our own end card after the YouTube clip: "INTERVAL / విరామం"
+  const showInterval = (secs = 7) => { cardFrom = now; cardUntil = now + secs }
 
   function village(t, k) {
     // sky
@@ -110,7 +113,34 @@ export function createTrailer() {
     g.shadowBlur = 0; g.globalAlpha = 1
   }
 
+  function intervalCard(time) {
+    const u = Math.min(1, (time - cardFrom) / 0.8)
+    g.fillStyle = '#050304'; g.fillRect(0, 0, W, H)
+    const glow = g.createRadialGradient(W / 2, H / 2, 10, W / 2, H / 2, W * 0.5)
+    glow.addColorStop(0, 'rgba(120,60,10,0.45)'); glow.addColorStop(1, 'rgba(0,0,0,0)')
+    g.fillStyle = glow; g.fillRect(0, 0, W, H)
+    g.globalAlpha = u
+    g.textAlign = 'center'; g.textBaseline = 'middle'
+    const gold = g.createLinearGradient(0, H * 0.3, 0, H * 0.6)
+    gold.addColorStop(0, '#fff3c4'); gold.addColorStop(0.5, '#f2b33d'); gold.addColorStop(1, '#a8540f')
+    g.shadowColor = 'rgba(255,150,40,0.8)'; g.shadowBlur = 30
+    g.fillStyle = gold; g.font = '800 110px Inter, sans-serif'
+    g.fillText('INTERVAL', W / 2, H * 0.42)
+    g.shadowBlur = 0
+    g.font = '52px Mallanna, sans-serif'; g.fillStyle = '#f4dfb0'
+    g.fillText('విరామం', W / 2, H * 0.66)
+    g.font = '500 18px Inter, sans-serif'; g.fillStyle = '#b9a58a'
+    g.fillText('Samosa · Popcorn · Chai  —  15 minutes', W / 2, H * 0.84)
+    g.globalAlpha = 1
+  }
+
   function update(time) {
+    now = time
+    if (time < cardUntil) {
+      out.level = 0.4; out.color.setRGB(0.95, 0.7, 0.35)
+      if (time - lastDraw >= 1 / 30) { lastDraw = time; intervalCard(time); texture.needsUpdate = true }
+      return out
+    }
     const t = time % LOOP
     let col, lvl
     if (t < 4) {
@@ -193,5 +223,5 @@ export function createTrailer() {
     return out
   }
 
-  return { texture, update }
+  return { texture, update, showInterval }
 }

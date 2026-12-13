@@ -173,5 +173,7 @@ export function createYouTubeScreen(camera, screenMesh) {
   }
   const resize = () => css.setSize(innerWidth, innerHeight)
 
-  return { prepare, play, stop, isPlaying, togglePause, setMuted, render, resize, lightNow, get clip() { return clip } }
+  const time = () => { try { return player?.getCurrentTime?.() } catch { return null } }
+
+  return { time, prepare, play, stop, isPlaying, togglePause, setMuted, render, resize, lightNow, get clip() { return clip } }
 }

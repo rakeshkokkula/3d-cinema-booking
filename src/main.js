@@ -68,7 +68,7 @@ const { seats, cushion } = hall
 const qs = new URLSearchParams(location.search)
 const CLIP = qs.get('yt')
   ? { id: qs.get('yt'), start: +qs.get('start') || 0, end: +qs.get('end') || undefined, fit: +qs.get('fit') || 1, title: 'YouTube video', credit: 'YouTube' }
-  : { id: '7zEqrXp83e0', start: 439, end: 560, fit: 1.1, title: 'Salaar · Epic Interval Scene', credit: 'Hombale Films · official YouTube channel' }
+  : { id: '7zEqrXp83e0', start: 439, end: 554.9, fit: 1.1, title: 'Salaar · Epic Interval Scene', credit: 'Hombale Films · official YouTube channel' }
 const yt = createYouTubeScreen(camera, hall.screen)
 function setYtUI(playing) {
   $('#ytBtn').textContent = playing ? '■ Stop video' : `▶ ${CLIP.title.split(' · ')[0]} interval`
@@ -83,7 +83,7 @@ function playClip() {
     setYtUI(false)
     if (reason === 'notready') toast('YouTube inka load avthondi, okka second lo malli click cheyyandi')
     if (reason === 'failed') toast('YouTube load avvaledu, mana trailer play avthondi')
-    if (reason === 'finished') { toast('INTERVAL! Samosa time'); sfx.whistle() }
+    if (reason === 'finished') { trailer.showInterval(7); toast('INTERVAL! Samosa time'); sfx.whistle() }
   })
 }
 yt.prepare(CLIP)
@@ -514,6 +514,7 @@ window.__theatre = {
   state,
   play: playClip,
   stopVideo: () => yt.stop(),
+  ytTime: () => yt.time(),
   mute: toggleMute,
   _debug: { scene, camera, THREE },
 }
