@@ -19,7 +19,7 @@ The theatre and the movie are fictional.
 
 ## Playing a YouTube clip on the screen
 
-The **▶ Salaar interval** button plays 7:19–7:58 of Hombale Films' official upload
+The **▶ Salaar interval** button plays 7:19–9:20 of Hombale Films' official upload
 "Salaar - Epic Interval Scene [Telugu]" (`7zEqrXp83e0`) on the theatre screen. It is an embed:
 the clip streams from YouTube through YouTube's own player and is **not** part of this repo
 or its MIT license. A "Now playing" line credits the channel.
