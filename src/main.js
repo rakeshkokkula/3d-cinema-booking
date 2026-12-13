@@ -68,7 +68,7 @@ const { seats, cushion } = hall
 const qs = new URLSearchParams(location.search)
 const CLIP = qs.get('yt')
   ? { id: qs.get('yt'), start: +qs.get('start') || 0, end: +qs.get('end') || undefined, fit: +qs.get('fit') || 1, title: 'YouTube video', credit: 'YouTube' }
-  : { id: '7zEqrXp83e0', start: 439, end: 554.9, fit: 1.1, title: 'Salaar · Epic Interval Scene', credit: 'Hombale Films · official YouTube channel' }
+  : { id: '7zEqrXp83e0', start: 439, end: 554, fit: 1.1, title: 'Salaar · Epic Interval Scene', credit: 'Hombale Films · official YouTube channel' }
 const yt = createYouTubeScreen(camera, hall.screen)
 function setYtUI(playing) {
   $('#ytBtn').textContent = playing ? '■ Stop video' : `▶ ${CLIP.title.split(' · ')[0]} interval`
