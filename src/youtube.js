@@ -7,10 +7,11 @@ import { SCREEN } from './hall.js'
 // screen becomes a see-through hole, so audience heads in front still draw over the video.
 // Nothing is downloaded: it streams from YouTube through YouTube's own player.
 
-const PX = 100 // CSS pixels per metre
-// 16:9 player, as wide as the screen. A 2.39 scope picture inside it fills the screen height,
-// and the letterbox bars fall outside the hole, so they are hidden.
-const PW = SCREEN.w * PX, PH = Math.round(PW * 9 / 16)
+// A 1280x720 player (YouTube then streams 720p: lighter, fewer stalls than 1080p), scaled up to
+// the screen's width. A scope picture inside it fills the screen height; the letterbox bars fall
+// outside the see-through hole, so they are hidden.
+const PW = 1280, PH = 720
+const M_PER_PX = SCREEN.w / PW
 
 let apiPromise = null
 function loadAPI() {
@@ -32,10 +33,10 @@ export function createYouTubeScreen(camera, screenMesh) {
   document.body.prepend(css.domElement) // painted behind the WebGL canvas
 
   const host = document.createElement('div')
-  host.style.cssText = `width:${PW}px;height:${PH}px;background:#000;`
+  host.style.cssText = `width:${PW}px;height:${PH}px;background:#000;will-change:transform;backface-visibility:hidden;`
   const obj = new CSS3DObject(host)
   obj.position.set(0, SCREEN.y, SCREEN.z - 0.02)
-  obj.scale.setScalar(1 / PX)
+  obj.scale.setScalar(M_PER_PX)
   const cssScene = new THREE.Scene()
   cssScene.add(obj)
 
@@ -56,7 +57,7 @@ export function createYouTubeScreen(camera, screenMesh) {
   // playVideo() directly, and browsers always allow sound for a real click: no autoplay needed.
   async function prepare(c) {
     clip = c
-    obj.scale.setScalar((c.fit || 1) / PX)
+    obj.scale.setScalar((c.fit || 1) * M_PER_PX)
     await loadAPI()
     if (player && readyId === c.id) return
     try { player?.destroy() } catch {}
@@ -69,14 +70,36 @@ export function createYouTubeScreen(camera, screenMesh) {
       width: PW, height: PH, videoId: c.id,
       playerVars: { start: c.start, autoplay: 0, controls: 0, rel: 0, playsinline: 1, iv_load_policy: 3, disablekb: 1 },
       events: {
-        onReady: () => { ready = true; readyId = c.id; console.info('[yt] ready') },
+        onReady: () => { ready = true; readyId = c.id; console.info('[yt] ready'); warmUp() },
         onStateChange: (e) => {
           console.info('[yt] state', e.data)
-          if (e.data === YT.PlayerState.PLAYING) clearTimeout(watchdog)
+          if (e.data === YT.PlayerState.PLAYING) {
+            clearTimeout(watchdog)
+            if (warming) { clearTimeout(warmTimer); warmTimer = setTimeout(endWarmUp, 4000) }
+          }
         },
         onError: (e) => { console.warn('[yt] error', e.data); stop('failed') },
       },
     })
+  }
+
+  // Warm-up: right after loading, play the clip start muted for a few seconds behind the opaque
+  // screen (muted playback needs no click), then pause and rewind. YouTube keeps that buffer, so the
+  // real click starts at once instead of loading. Never runs while the clip is on screen.
+  let warming = false, warmTimer = null
+  function warmUp() {
+    if (active || !player) return
+    warming = true
+    try { player.mute(); player.seekTo(clip.start, true); player.playVideo() } catch { warming = false }
+    warmTimer = setTimeout(endWarmUp, 12000) // give up quietly on a slow line
+  }
+  function endWarmUp() {
+    clearTimeout(warmTimer)
+    if (!warming) return
+    warming = false
+    if (active) return
+    try { player.pauseVideo(); player.seekTo(clip.start, true); muted ? player.mute() : player.unMute() } catch {}
+    console.info('[yt] warmed up')
   }
 
   // Our own trailer is the backup: if YouTube can't play, stop() hands the screen back to it.
@@ -106,7 +129,8 @@ export function createYouTubeScreen(camera, screenMesh) {
       return
     }
     clip = c
-    obj.scale.setScalar((c.fit || 1) / PX)
+    warming = false; clearTimeout(warmTimer)
+    obj.scale.setScalar((c.fit || 1) * M_PER_PX)
     setActive(true)
     playStart = performance.now()
     armWatchdog()
@@ -145,7 +169,6 @@ export function createYouTubeScreen(camera, screenMesh) {
     if (!active) return
     // our own end check: works the same on every replay
     if (clip?.end && player?.getCurrentTime?.() >= clip.end) { stop('finished'); return }
-    css.domElement.style.transform = shiftPx ? `translateX(${-shiftPx}px)` : ''
     css.render(cssScene, camera)
   }
   const resize = () => css.setSize(innerWidth, innerHeight)
