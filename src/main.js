@@ -74,19 +74,19 @@ function setYtUI(playing) {
   $('#ytBtn').textContent = playing ? '■ Stop video' : `▶ ${CLIP.title.split(' · ')[0]} interval`
   $('#nowPlaying').hidden = !playing
 }
-async function playClip() {
+function playClip() {
   if (yt.isPlaying()) { yt.stop(); return }
   $('#nowPlaying').innerHTML = `<b>Now playing</b> ${CLIP.title}<small>${CLIP.credit} · streamed via YouTube</small>`
   setYtUI(true)
-  await yt.play(CLIP, (reason) => {
+  // straight from the click, no await: the browser then allows sound
+  yt.play(CLIP, (reason) => {
     setYtUI(false)
+    if (reason === 'notready') toast('YouTube inka load avthondi, okka second lo malli click cheyyandi')
     if (reason === 'failed') toast('YouTube load avvaledu, mana trailer play avthondi')
     if (reason === 'finished') { toast('INTERVAL! Samosa time'); sfx.whistle() }
-  }, {
-    // the browser only allowed muted playback: show it on the Mute button
-    onAutoMuted: () => { setMuteUI(true); sfx.setMuted(true); toast('Sound kosam Unmute nokkandi') },
   })
 }
+yt.prepare(CLIP)
 
 // ---------- state ----------
 const SHOWS = [

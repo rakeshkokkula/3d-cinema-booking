@@ -36,45 +36,52 @@ export function createYouTubeScreen(camera, screenMesh) {
   const obj = new CSS3DObject(host)
   obj.position.set(0, SCREEN.y, SCREEN.z - 0.02)
   obj.scale.setScalar(1 / PX)
-  obj.visible = false
   const cssScene = new THREE.Scene()
   cssScene.add(obj)
 
   const normalMat = screenMesh.material
   const holeMat = new THREE.MeshBasicMaterial({ color: 0x000000, opacity: 0, blending: THREE.NoBlending, fog: false })
 
-  let player = null, active = false, onEnd = null, clip = null, muted = false
+  let player = null, ready = false, readyId = null, active = false, onEnd = null, clip = null, muted = false
   const light = { color: new THREE.Color(1, 0.62, 0.38), level: 0.6 }
 
+  // The player stays in the page all the time, hidden behind the (opaque) WebGL screen.
+  // "Active" only turns the screen into a see-through hole.
   function setActive(v) {
     active = v
-    obj.visible = v
-    host.style.display = v ? 'block' : 'none'
     screenMesh.material = v ? holeMat : normalMat
   }
-  setActive(false)
 
-  // Our own trailer is the backup: if YouTube can't load or doesn't start playing in time,
-  // stop() hands the screen back to it and onEnd gets reason 'failed'.
-  let watchdog = null, triedMuted = false, onAutoMuted = null
-  const isRunning = () => {
-    const st = player?.getPlayerState?.()
-    return st === YT.PlayerState.PLAYING || st === YT.PlayerState.BUFFERING
+  // Load the player ahead of time, paused at the clip's start. Then the button's click calls
+  // playVideo() directly, and browsers always allow sound for a real click: no autoplay needed.
+  async function prepare(c) {
+    clip = c
+    obj.scale.setScalar((c.fit || 1) / PX)
+    await loadAPI()
+    if (player && readyId === c.id) return
+    try { player?.destroy() } catch {}
+    ready = false
+    host.innerHTML = ''
+    const slotEl = document.createElement('div')
+    host.appendChild(slotEl)
+    css.render(cssScene, camera) // puts the host into the page so YouTube can build its iframe
+    player = new YT.Player(slotEl, {
+      width: PW, height: PH, videoId: c.id,
+      playerVars: { start: c.start, autoplay: 0, controls: 0, rel: 0, playsinline: 1, iv_load_policy: 3, disablekb: 1 },
+      events: {
+        onReady: () => { ready = true; readyId = c.id; console.info('[yt] ready') },
+        onStateChange: (e) => {
+          console.info('[yt] state', e.data)
+          if (e.data === YT.PlayerState.PLAYING) clearTimeout(watchdog)
+        },
+        onError: (e) => { console.warn('[yt] error', e.data); stop('failed') },
+      },
+    })
   }
-  // Browsers block autoplay WITH sound unless the click reaches the player directly, and the
-  // published page's play command arrives through YouTube's loader. Muted playback is always
-  // allowed, so: try with sound, then muted (the Mute button turns into "Unmute"), then give up.
-  function tryMuted(reason) {
-    if (!active || triedMuted || isRunning()) return
-    triedMuted = true
-    console.info('[yt] not started (' + reason + '), retrying muted')
-    try { player.mute(); player.playVideo() } catch {}
-    muted = true
-    onAutoMuted?.()
-  }
-  // Fall back to our trailer only when YouTube really can't play. Buffering counts as progress
-  // (seeking to the clip's start can take a while on a slow connection), up to 25 s in total.
-  let playStart = 0
+
+  // Our own trailer is the backup: if YouTube can't play, stop() hands the screen back to it.
+  // Buffering counts as progress (seeking to the clip start can be slow), up to 25 s in total.
+  let watchdog = null, playStart = 0
   const armWatchdog = (ms = 9000) => {
     clearTimeout(watchdog)
     watchdog = setTimeout(() => {
@@ -83,59 +90,37 @@ export function createYouTubeScreen(camera, screenMesh) {
       if (st === YT.PlayerState.PLAYING) return
       const waited = performance.now() - playStart
       if (st === YT.PlayerState.BUFFERING && waited < 25000) { armWatchdog(4000); return }
-      if (!triedMuted && waited < 25000) { tryMuted('watchdog'); armWatchdog(7000); return }
       console.warn('[yt] giving up, state', st, 'after', Math.round(waited / 1000), 's')
       stop('failed')
     }, ms)
   }
 
-  async function play(c, ended, opts = {}) {
-    clip = c; onEnd = ended; onAutoMuted = opts.onAutoMuted; triedMuted = false
-    // zoom the player so the clip's picture fills the screen edge to edge; the hole crops the rest
-    obj.scale.setScalar((c.fit || 1) / PX)
-    try {
-      await Promise.race([loadAPI(), new Promise((_, rej) => setTimeout(() => rej(new Error('api timeout')), 8000))])
-    } catch {
-      onEnd = null; ended?.('failed'); return
+  // Must be called straight from the click handler (no await before it) so the click counts.
+  function play(c, ended) {
+    onEnd = ended
+    if (!ready || readyId !== c.id) {
+      // not loaded yet (very slow network or a new video): load it, ask for one more click
+      prepare(c)
+      onEnd = null
+      ended?.('notready')
+      return
     }
+    clip = c
+    obj.scale.setScalar((c.fit || 1) / PX)
     setActive(true)
     playStart = performance.now()
     armWatchdog()
-    // a fresh player every time: reusing one replays its old "ended" state straight away
-    try { player?.destroy() } catch {}
-    player = null
-    host.innerHTML = ''
-    const slotEl = document.createElement('div')
-    host.appendChild(slotEl)
-    const startedAt = performance.now()
-    {
-      player = new YT.Player(slotEl, {
-        width: PW, height: PH, videoId: c.id,
-        playerVars: { start: c.start, end: c.end, autoplay: 1, controls: 0, rel: 0, playsinline: 1, iv_load_policy: 3, disablekb: 1 },
-        events: {
-          onReady: (e) => {
-            muted ? e.target.mute() : e.target.unMute(); e.target.setVolume(100)
-            // autoplay=1 already starts it; an extra playVideo() makes YouTube flash (and sometimes
-            // leave) its pause indicator in the middle of the picture, so only nudge if it didn't start
-            setTimeout(() => { if (active && !isRunning()) { try { e.target.playVideo() } catch {} } }, 700)
-            setTimeout(() => tryMuted('no autoplay with sound'), 1800)
-          },
-          onStateChange: (e) => {
-            console.info('[yt] state', e.data)
-            if (e.data === YT.PlayerState.PLAYING) clearTimeout(watchdog)
-            if (e.data === YT.PlayerState.ENDED && performance.now() - startedAt > 2500) stop('finished')
-          },
-          onError: (e) => { console.warn('[yt] error', e.data); stop('failed') },
-        },
-      })
-    }
+    muted ? player.mute() : player.unMute()
+    player.setVolume(100)
+    player.seekTo(c.start, true)
+    player.playVideo()
   }
 
   // reason: 'stopped' (user), 'finished' (reached the end time) or 'failed' (fell back)
   function stop(reason = 'stopped') {
     clearTimeout(watchdog)
     if (!active) return
-    try { player?.pauseVideo() } catch {}
+    try { player?.pauseVideo(); player?.seekTo(clip.start, true) } catch {}
     setActive(false)
     const cb = onEnd; onEnd = null
     cb?.(reason)
@@ -158,13 +143,12 @@ export function createYouTubeScreen(camera, screenMesh) {
 
   function render(shiftPx) {
     if (!active) return
+    // our own end check: works the same on every replay
+    if (clip?.end && player?.getCurrentTime?.() >= clip.end) { stop('finished'); return }
     css.domElement.style.transform = shiftPx ? `translateX(${-shiftPx}px)` : ''
     css.render(cssScene, camera)
   }
   const resize = () => css.setSize(innerWidth, innerHeight)
 
-  // warm the API up early so the first click starts fast
-  loadAPI()
-
-  return { play, stop, isPlaying, togglePause, setMuted, render, resize, lightNow, get clip() { return clip } }
+  return { prepare, play, stop, isPlaying, togglePause, setMuted, render, resize, lightNow, get clip() { return clip } }
 }
