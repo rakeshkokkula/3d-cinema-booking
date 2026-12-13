@@ -82,6 +82,9 @@ async function playClip() {
     setYtUI(false)
     if (reason === 'failed') toast('YouTube load avvaledu, mana trailer play avthondi')
     if (reason === 'finished') { toast('INTERVAL! Samosa time'); sfx.whistle() }
+  }, {
+    // the browser only allowed muted playback: show it on the Mute button
+    onAutoMuted: () => { setMuteUI(true); sfx.setMuted(true); toast('Sound kosam Unmute nokkandi') },
   })
 }
 
@@ -370,11 +373,14 @@ $('#ytBtn').onclick = playClip
 setYtUI(false)
 $('#doneBtn').onclick = () => { $('#ticket').hidden = true; goOverview() }
 // one mute for everything: the YouTube clip and our own sounds
+function setMuteUI(m) {
+  $('#soundBtn').textContent = m ? 'Unmute' : 'Mute'
+  $('#soundBtn').classList.toggle('muted', m)
+}
 function toggleMute() {
   const m = !sfx.isMuted()
   sfx.setMuted(m); yt.setMuted(m)
-  $('#soundBtn').textContent = m ? 'Unmute' : 'Mute'
-  $('#soundBtn').classList.toggle('muted', m)
+  setMuteUI(m)
   toast(m ? 'Sound off' : 'Sound on')
 }
 $('#soundBtn').onclick = toggleMute
